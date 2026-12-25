@@ -1,7 +1,7 @@
 import type {Node,Edge} from '@xyflow/react';
 import type {Archive,Person} from './types';
 
-export const W=198,H=94,GAP=54;
+export const W=212,H=108,GAP=54;
 type Point={x:number;y:number};
 type Segment={a:Point;b:Point};
 type Route={familyId:string;parent:string;parentHandle:string;source:Point;children:{id:string;point:Point}[];lane:number;uncertain:boolean};
@@ -58,7 +58,7 @@ export function layout(a:Archive,visible:Set<string>,selected:string,highlight=t
  for(const f of a.families){
   const ps=f.partners.filter(id=>pos.has(id));if(!ps.length)continue;
   const active=ancestry.families.has(f.id);
-  const line={stroke:active?'#17669c':f.uncertain?'#b57c40':'#87948e',strokeWidth:active?3:1.7,strokeDasharray:f.uncertain?'6 4':undefined,opacity:highlight&&selected&&!active ? .75 : 1};
+  const line={stroke:active?'#145a94':f.uncertain?'#b57c40':'#87948e',strokeWidth:active?5:1.7,strokeDasharray:f.uncertain?'6 4':undefined,opacity:highlight&&selected&&!active ? .75 : 1};
   let parent=ps[0],handle='bottom',source={x:pos.get(parent)!.x+W/2,y:pos.get(parent)!.y+H};
   if(ps.length===2){
    const ordered=[...ps].sort((x,y)=>pos.get(x)!.x-pos.get(y)!.x);

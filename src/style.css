@@ -10,3 +10,20 @@
 .filter{flex-wrap:wrap;justify-content:flex-end}
 .family-route{pointer-events:none}
 @media(min-width:901px){.shell{display:flex;flex-direction:column;height:100dvh;min-height:500px}.workspace{flex:1;height:auto;min-height:0}.main-pane{min-height:0}.canvas{min-height:0}.legend{flex-shrink:0}}
+
+/* v1.4: more room for maiden surnames, and a clearly distinguished pedigree. */
+.person-node{width:212px;height:108px;padding:10px;gap:9px}
+.person-node .avatar{flex-basis:34px;width:34px;height:34px;font-size:14px}
+.person-node .node-text{flex:1;gap:3px}
+.person-node .node-text strong{font-size:12px;line-height:1.22}
+.person-node.ancestor{background:#e5f1fc;border:3px solid #145a94;box-shadow:0 0 0 2px #c7dff4;color:#123c60}
+.person-node.ancestor .node-text strong{font-weight:750}
+.person-node.ancestor .avatar{background:#c5e0f6;color:#145a94}
+.person-node.ancestor .node-text small{color:#395b76}
+.person-node.chosen{background:#164d79;border:3px solid #164d79;outline:3px solid #60a5df;outline-offset:3px;color:#fff;box-shadow:0 4px 12px #164d7940}
+.person-node.chosen .node-text strong{font-weight:750;color:#fff}
+.person-node.chosen .node-text small{color:#e2edf7}
+.person-node.chosen .warning{color:#ffe0a8}
+.person-node.chosen .avatar{background:#dbeeff;color:#164d79}
+.union.active-union{background:#145a94;border:2px solid #145a94;color:white}
+.legend .ancestry-key{height:5px;background:#145a94}

@@ -36,3 +36,17 @@ test('Uncertain links remain uncertain even when highlighted',()=>{
  const m=layout(archive,visible,'val');
  assert.equal(getRoutes(m).find(e=>e.data.familyId==='f2').data.uncertain,true);
 });
+
+test('New names and maiden surnames are stored separately',async()=>{
+ const {displayName,normalizeSearch}=await import('../src/names.ts');
+ const p=id=>archive.people.find(x=>x.id===id);
+ assert.equal(p('valbro').name,'Леня Зайцев');
+ assert.equal(normalizeSearch('Лёня Зайцев'),normalizeSearch(p('valbro').name));
+ assert.equal(displayName(p('valsis1')),'Людмила Ивановна Чередова (Зайцева)');
+ assert.equal(displayName(p('valsis2')),'Тамара Ивановна Колоскова (Зайцева)');
+ assert.equal(displayName(p('mom')),'Елена Леонидовна Вильданова (Поспехова)');
+ assert.equal(displayName(p('val')),'Валентина Ивановна Вильданова (Зайцева)');
+ assert.match(displayName(p('luda')),/Зарубина — предположительно/);
+ assert.equal(displayName(p('max-wife')),p('max-wife').name);
+ assert.equal(archive.revision,4);
+});
