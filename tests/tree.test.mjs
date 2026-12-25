@@ -47,8 +47,8 @@ test('New names and maiden surnames are stored separately',async()=>{
  assert.equal(displayName(p('mom')),'Елена Леонидовна Вильданова (Поспехова)');
  assert.equal(displayName(p('val')),'Валентина Ивановна Вильданова (Зайцева)');
  assert.equal(displayName(p('luda')),'Людмила Павловна Поспехова (Зарубина)');
- assert.equal(displayName(p('max-wife')),p('max-wife').name);
- assert.equal(archive.revision,5);
+ assert.equal(displayName(p('max-wife')),'Екатерина Андреевна Вильданова (Лоскутова)');
+ assert.equal(archive.revision,6);
 });
 
 test('New family members have correct parentage and no duplicate Ada',()=>{
@@ -82,4 +82,23 @@ test('Both marriages have separate adjacent unions and paths',()=>{
  assert.ok(x('union-f13')<x('oleg')&&x('union-f11')>x('oleg'));
  assert.equal(active(m).f13[0],'ruslan');
  assert.equal(active(m).f11,undefined);
+});
+
+test('Parent alignment prevents crossings in the full current archive',()=>{
+ const m=layout(archive,visible,'max');
+ const routes=getRoutes(m).map(e=>({
+  ...e.data,y:m.nodes.find(n=>n.id===e.target).position.y,
+  min:Math.min(e.data.sourceX,...e.data.childXs),max:Math.max(e.data.sourceX,...e.data.childXs)
+ }));
+ const f1=routes.find(r=>r.familyId==='f1'),f2=routes.find(r=>r.familyId==='f2');
+ assert.ok(f1.max<f2.min,'Zaur and Valentina families must have disjoint horizontal ranges');
+ let crossings=0;
+ for(const a of routes)for(const b of routes)if(a.y===b.y&&a.lane<b.lane){
+  crossings+=Number(b.sourceX>a.min&&b.sourceX<a.max)+a.childXs.filter(x=>x>b.min&&x<b.max).length;
+ }
+ assert.equal(crossings,0);
+ const p=id=>archive.people.find(p=>p.id===id);
+ assert.equal(p('igor').birth,'29.10.1969');
+ assert.equal(p('igor-daughter').name,'Наталья Игоревна Поспехова');
+ assert.equal(p('igor-daughter').birth,'03.08.1991');
 });
