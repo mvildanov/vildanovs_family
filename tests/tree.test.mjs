@@ -48,7 +48,7 @@ test('New names and maiden surnames are stored separately',async()=>{
  assert.equal(displayName(p('val')),'Валентина Ивановна Вильданова (Зайцева)');
  assert.equal(displayName(p('luda')),'Людмила Павловна Поспехова (Зарубина)');
  assert.equal(displayName(p('max-wife')),'Екатерина Андреевна Вильданова (Лоскутова)');
- assert.equal(archive.revision,6);
+ assert.equal(archive.revision,8);
 });
 
 test('New family members have correct parentage and no duplicate Ada',()=>{
@@ -101,4 +101,18 @@ test('Parent alignment prevents crossings in the full current archive',()=>{
  assert.equal(p('igor').birth,'29.10.1969');
  assert.equal(p('igor-daughter').name,'Наталья Игоревна Поспехова');
  assert.equal(p('igor-daughter').birth,'03.08.1991');
+});
+
+test('Viktor has the requested years without invented exact dates',()=>{
+ const v=archive.people.find(p=>p.id==='vic');
+ assert.equal(v.birth,'1926');
+ assert.equal(v.death,'1943');
+});
+
+test('Exact life dates of Leonid and Lyudmila',()=>{
+ const p=id=>archive.people.find(p=>p.id===id);
+ assert.equal(p('leo').birth,'06.04.1937');
+ assert.equal(p('leo').death,'17.06.1992');
+ assert.equal(p('luda').birth,'30.01.1937');
+ assert.equal(p('luda').death,'23.04.2024');
 });
