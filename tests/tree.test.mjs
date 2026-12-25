@@ -28,7 +28,7 @@ test('Selection never removes people or changes positions',()=>{
  for(const id of ['val','leo','oleg','max-wife','oleg-daughter','oleg-son']){
   const chosen=layout(archive,visible,id);
   assert.deepEqual(chosen.nodes.map(n=>[n.id,n.position]),baseline.nodes.map(n=>[n.id,n.position]));
-  assert.equal(chosen.nodes.filter(n=>n.type==='person').length,39);
+  assert.equal(chosen.nodes.filter(n=>n.type==='person').length,45);
  }
  assert.deepEqual(active(layout(archive,visible,'max',false)),{});
 });
@@ -46,7 +46,40 @@ test('New names and maiden surnames are stored separately',async()=>{
  assert.equal(displayName(p('valsis2')),'Тамара Ивановна Колоскова (Зайцева)');
  assert.equal(displayName(p('mom')),'Елена Леонидовна Вильданова (Поспехова)');
  assert.equal(displayName(p('val')),'Валентина Ивановна Вильданова (Зайцева)');
- assert.match(displayName(p('luda')),/Зарубина — предположительно/);
+ assert.equal(displayName(p('luda')),'Людмила Павловна Поспехова (Зарубина)');
  assert.equal(displayName(p('max-wife')),p('max-wife').name);
- assert.equal(archive.revision,4);
+ assert.equal(archive.revision,5);
+});
+
+test('New family members have correct parentage and no duplicate Ada',()=>{
+ const p=id=>archive.people.find(x=>x.id===id);
+ const fam=id=>archive.families.find(f=>f.id===id);
+ assert.equal(p('rav').birth,'15.06.1923');
+ assert.equal(p('rav').death,'31.08.1943');
+ assert.equal(p('ada').name,'Ада Нажиповна Вильданова');
+ assert.equal(archive.people.filter(p=>p.name.startsWith('Ада ')).length,1);
+ assert.equal(archive.people.filter(p=>p.name.startsWith('Неизвестный ребёнок')).length,3);
+ assert.equal(fam('f1').children.length,7);
+ assert.deepEqual(fam('f8').children,['mom','igor']);
+ assert.deepEqual(fam('f14').children,['igor-daughter']);
+ assert.equal(p('igor-wife').birth,'06.06.1969');
+ assert.equal(p('igor-daughter').birth,'03.08.1991');
+ assert.deepEqual(fam('f13').children,['ruslan']);
+ assert.equal(fam('f13').former,true);
+ assert.ok(fam('f11').children.includes('milena'));
+ assert.equal(p('milena').deceased,true);
+ assert.equal(p('milena').death,'');
+ assert.deepEqual(ancestors(archive,'ruslan').people.has('oleg-wife'),false);
+ assert.equal(ancestors(archive,'ruslan').people.has('oleg-first-wife'),true);
+ assert.equal(ancestors(archive,'milena').people.has('oleg-wife'),true);
+ assert.equal(ancestors(archive,'milena').people.has('oleg-first-wife'),false);
+});
+test('Both marriages have separate adjacent unions and paths',()=>{
+ const m=layout(archive,visible,'ruslan');
+ const x=id=>m.nodes.find(n=>n.id===id).position.x;
+ assert.ok(x('oleg-first-wife')<x('oleg')&&x('oleg')<x('oleg-wife'));
+ assert.equal(x('oleg')-x('oleg-first-wife'),x('oleg-wife')-x('oleg'));
+ assert.ok(x('union-f13')<x('oleg')&&x('union-f11')>x('oleg'));
+ assert.equal(active(m).f13[0],'ruslan');
+ assert.equal(active(m).f11,undefined);
 });

@@ -9,7 +9,7 @@ export function gedcom(a:Archive){
   const parts=p.name.trim().split(/\s+/);const name=parts.length>=3?parts.slice(0,-1).join(' ')+' /'+parts.at(-1)+'/':p.name;
   l.push('0 '+ids.get(p.id)+' INDI','1 NAME '+clean(name),'1 SEX '+p.sex);
   if(p.birth||p.place){l.push('1 BIRT');if(p.birth)l.push('2 DATE '+date(p.birth));if(p.place)l.push('2 PLAC '+clean(p.place))}
-  if(p.death)l.push('1 DEAT','2 DATE '+date(p.death));
+  if(p.death)l.push('1 DEAT','2 DATE '+date(p.death));else if(p.deceased)l.push('1 DEAT Y');
   if(p.maiden)note('Девичья фамилия: '+p.maiden);
   note(p.bio);note('Статус: '+p.status);if(p.photo)note('Фотография в оригинальном архиве (JSON), не включена в GEDCOM');
   for(const s of p.sources)note('Источник: '+s);

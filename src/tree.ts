@@ -47,7 +47,26 @@ export function layout(a:Archive,visible:Set<string>,selected:string,highlight=t
  for(const [g,row] of [...rows.entries()].sort((x,y)=>x[0]-y[0])){
   const byId=new Map(row.map(p=>[p.id,p])),done=new Set<string>(),groups:Person[][]=[];
   const sorted=[...row].sort((x,y)=>rank([x])-rank([y]));
-  for(const p of sorted){if(done.has(p.id))continue;const f=a.families.find(f=>f.partners.length===2&&f.partners.includes(p.id)&&f.partners.every(x=>byId.has(x)&&!done.has(x)));const group=f?f.partners.map(x=>byId.get(x)!):[p];group.forEach(x=>done.add(x.id));groups.push(group);}
+  // Place all spouses of the same person in one group, with the shared partner
+  // between the two spouses. This keeps both unions clear and avoids lines through cards.
+  const pairs=a.families.filter(f=>f.partners.length===2&&f.partners.every(id=>byId.has(id)));
+  const neighbours=(id:string)=>pairs.filter(f=>f.partners.includes(id)).map(f=>f.partners.find(x=>x!==id)!);
+  for(const p of sorted){
+   if(done.has(p.id))continue;
+   const component=new Set<string>();
+   function visit(id:string){if(component.has(id))return;component.add(id);neighbours(id).forEach(visit);}
+   visit(p.id);
+   let order=[...component];
+   if(order.length===2){const f=pairs.find(f=>f.partners.every(id=>component.has(id)));if(f)order=[...f.partners];}
+   else if(order.length>2){
+    const leaves=order.filter(id=>neighbours(id).length===1);
+    const first=leaves.find(id=>pairs.some(f=>f.former&&f.partners.includes(id)))??leaves[0];
+    if(first&&order.every(id=>neighbours(id).length<=2)){
+     const path=[first];while(path.length<order.length){const next=neighbours(path.at(-1)!).find(id=>!path.includes(id));if(!next)break;path.push(next);}if(path.length===order.length)order=path;
+    }
+   }
+   const group=order.map(id=>byId.get(id)!);group.forEach(x=>done.add(x.id));groups.push(group);
+  }
   function scores(gr:Person[]){const ps=gr.flatMap(p=>a.families.filter(f=>f.children.includes(p.id)).flatMap(f=>f.partners.map(id=>pos.get(id)?.x).filter((x):x is number=>x!==undefined)));return ps.length?ps.reduce((x,y)=>x+y,0)/ps.length:undefined;}
   groups.sort((u,v)=>{const diff=rank(u)-rank(v);if(diff)return diff;const x=scores(u),y=scores(v);return x!==undefined&&y!==undefined?x-y:0;});
   const total=groups.reduce((s,r)=>s+r.length*W+(r.length-1)*GAP,0)+(groups.length-1)*46;
@@ -64,7 +83,7 @@ export function layout(a:Archive,visible:Set<string>,selected:string,highlight=t
    const ordered=[...ps].sort((x,y)=>pos.get(x)!.x-pos.get(y)!.x);
    const l=pos.get(ordered[0])!,r=pos.get(ordered[1])!,id='union-'+f.id;
    const center={x:(l.x+W+r.x)/2,y:l.y+H/2};
-   nodes.push({id,type:'union',position:{x:center.x-12,y:center.y-12},data:{active},draggable:false,selectable:false});
+   nodes.push({id,type:'union',position:{x:center.x-12,y:center.y-12},data:{active,former:f.former,note:f.note},draggable:false,selectable:false});
    edges.push({id:id+'l',source:ordered[0],sourceHandle:'right',target:id,targetHandle:'left',type:'straight',style:line,selectable:false},{id:id+'r',source:ordered[1],sourceHandle:'left-out',target:id,targetHandle:'right',type:'straight',style:line,selectable:false});
    parent=id;source={x:center.x,y:center.y+12};
   }
