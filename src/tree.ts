@@ -1,0 +1,99 @@
+import type {Node,Edge} from '@xyflow/react';
+import type {Archive,Person} from './types';
+
+export const W=198,H=94,GAP=54;
+type Point={x:number;y:number};
+type Segment={a:Point;b:Point};
+type Route={familyId:string;parent:string;parentHandle:string;source:Point;children:{id:string;point:Point}[];lane:number;uncertain:boolean};
+export type RouteData={normal:string;highlight:string;dots:Point[];activeDots:Point[];active:boolean;uncertain:boolean;familyId:string;childIds:string[];activeChildIds:string[];lane:number};
+export function ancestors(a:Archive,selected:string){
+ const people=new Set<string>(),families=new Map<string,Set<string>>(),visited=new Set<string>();
+ function up(id:string){
+  if(visited.has(id))return;
+  visited.add(id);
+  for(const f of a.families.filter(f=>f.children.includes(id))){
+   if(!families.has(f.id))families.set(f.id,new Set());
+   families.get(f.id)!.add(id);
+   for(const parent of f.partners){
+    if(parent!==selected)people.add(parent);
+    up(parent);
+   }
+  }
+ }
+ if(selected)up(selected);
+ return {people,families};
+}
+
+export function layout(a:Archive,visible:Set<string>,selected:string,highlight=true){
+ const nodes:Node[]=[],edges:Edge[]=[],pos=new Map<string,Point>();
+ const ancestry=highlight?ancestors(a,selected):{people:new Set<string>(),families:new Map<string,Set<string>>()};
+ const rows=new Map<number,Person[]>();
+ const people=new Map(a.people.map(p=>[p.id,p]));
+ for(const p of a.people.filter(p=>visible.has(p.id))){const row=rows.get(p.gen)||[];row.push(p);rows.set(p.gen,row);}
+ // Every family gets its own horizontal track in the space above its children.
+ const rowYs=new Map<number,number>();
+ const lanesByGeneration=new Map<number,Map<string,number>>();
+ const gens=[...rows.keys()].sort((x,y)=>x-y);
+ let y=0;
+ for(const [index,g] of gens.entries()){
+  if(index){
+   const families=a.families.filter(f=>f.partners.some(id=>visible.has(id)&&(people.get(id)?.gen??g)<g)&&f.children.some(id=>visible.has(id)&&people.get(id)?.gen===g));
+   const start=y+H+29;
+   lanesByGeneration.set(g,new Map(families.map((f,i)=>[f.id,start+i*22])));
+   y+=H+Math.max(106,58+Math.max(0,families.length-1)*22);
+  }
+  rowYs.set(g,y);
+ }
+ for(const [g,row] of [...rows.entries()].sort((x,y)=>x[0]-y[0])){
+  const byId=new Map(row.map(p=>[p.id,p])),done=new Set<string>(),groups:Person[][]=[];
+  const sorted=[...row].sort((x,y)=>rank([x])-rank([y]));
+  for(const p of sorted){if(done.has(p.id))continue;const f=a.families.find(f=>f.partners.length===2&&f.partners.includes(p.id)&&f.partners.every(x=>byId.has(x)&&!done.has(x)));const group=f?f.partners.map(x=>byId.get(x)!):[p];group.forEach(x=>done.add(x.id));groups.push(group);}
+  function scores(gr:Person[]){const ps=gr.flatMap(p=>a.families.filter(f=>f.children.includes(p.id)).flatMap(f=>f.partners.map(id=>pos.get(id)?.x).filter((x):x is number=>x!==undefined)));return ps.length?ps.reduce((x,y)=>x+y,0)/ps.length:undefined;}
+  groups.sort((u,v)=>{const diff=rank(u)-rank(v);if(diff)return diff;const x=scores(u),y=scores(v);return x!==undefined&&y!==undefined?x-y:0;});
+  const total=groups.reduce((s,r)=>s+r.length*W+(r.length-1)*GAP,0)+(groups.length-1)*46;
+  let x=-total/2+(g%2?9:0);
+  for(const group of groups){for(const p of group){const y=rowYs.get(g)!;pos.set(p.id,{x,y});nodes.push({id:p.id,type:'person',position:{x,y},data:{person:p,ancestor:ancestry.people.has(p.id)},selected:selected===p.id,draggable:false});x+=W+GAP;}x+=46-GAP;}
+ }
+ const routes:Route[]=[];
+ for(const f of a.families){
+  const ps=f.partners.filter(id=>pos.has(id));if(!ps.length)continue;
+  const active=ancestry.families.has(f.id);
+  const line={stroke:active?'#17669c':f.uncertain?'#b57c40':'#87948e',strokeWidth:active?3:1.7,strokeDasharray:f.uncertain?'6 4':undefined,opacity:highlight&&selected&&!active ? .75 : 1};
+  let parent=ps[0],handle='bottom',source={x:pos.get(parent)!.x+W/2,y:pos.get(parent)!.y+H};
+  if(ps.length===2){
+   const ordered=[...ps].sort((x,y)=>pos.get(x)!.x-pos.get(y)!.x);
+   const l=pos.get(ordered[0])!,r=pos.get(ordered[1])!,id='union-'+f.id;
+   const center={x:(l.x+W+r.x)/2,y:l.y+H/2};
+   nodes.push({id,type:'union',position:{x:center.x-12,y:center.y-12},data:{active},draggable:false,selectable:false});
+   edges.push({id:id+'l',source:ordered[0],sourceHandle:'right',target:id,targetHandle:'left',type:'straight',style:line,selectable:false},{id:id+'r',source:ordered[1],sourceHandle:'left-out',target:id,targetHandle:'right',type:'straight',style:line,selectable:false});
+   parent=id;source={x:center.x,y:center.y+12};
+  }
+  for(const g of gens){
+   const children=f.children.filter(id=>pos.has(id)&&people.get(id)?.gen===g).map(id=>({id,point:{x:pos.get(id)!.x+W/2,y:pos.get(id)!.y}}));
+   const lane=lanesByGeneration.get(g)?.get(f.id);
+   if(children.length&&lane!==undefined)routes.push({familyId:f.id,parent,parentHandle:handle,source,children,lane,uncertain:f.uncertain});
+  }
+ }
+ // Crossings between unrelated families are gaps, never implicit junctions.
+ const verticals=routes.flatMap(r=>[{familyId:r.familyId,x:r.source.x,y1:r.source.y,y2:r.lane},...r.children.map(c=>({familyId:r.familyId,x:c.point.x,y1:r.lane,y2:c.point.y}))]);
+ for(const r of routes){
+  const activeSet=ancestry.families.get(r.familyId);
+  const selectedChildren=r.children.filter(c=>activeSet?.has(c.id));
+  function geometry(children:Route['children']){
+   if(!children.length)return {path:'',dots:[] as Point[]};
+   const xs=[r.source.x,...children.map(c=>c.point.x)],left=Math.min(...xs),right=Math.max(...xs);
+   const segments:Segment[]=[{a:r.source,b:{x:r.source.x,y:r.lane}},...children.map(c=>({a:{x:c.point.x,y:r.lane},b:c.point}))];
+   const crossings=[...new Set(verticals.filter(v=>v.familyId!==r.familyId&&v.y1<r.lane&&v.y2>r.lane&&v.x>left+7&&v.x<right-7&&!xs.some(x=>Math.abs(x-v.x)<9)).map(v=>v.x))].sort((a,b)=>a-b);
+   let from=left;
+   for(const x of crossings){if(x-5>from)segments.push({a:{x:from,y:r.lane},b:{x:x-5,y:r.lane}});from=Math.max(from,x+5);}
+   if(right>from)segments.push({a:{x:from,y:r.lane},b:{x:right,y:r.lane}});
+   const dots=[...new Set(xs)].filter(x=>left<x&&x<right).map(x=>({x,y:r.lane}));
+   return {path:segments.map(s=>`M ${s.a.x} ${s.a.y} L ${s.b.x} ${s.b.y}`).join(' '),dots};
+  }
+  const normal=geometry(r.children),active=geometry(selectedChildren);
+  const data:RouteData={normal:normal.path,highlight:active.path,dots:normal.dots,activeDots:active.dots,active:!!selectedChildren.length,uncertain:r.uncertain,familyId:r.familyId,childIds:r.children.map(c=>c.id),activeChildIds:selectedChildren.map(c=>c.id),lane:r.lane};
+  edges.push({id:'family-'+r.familyId+'-'+r.children[0].id,source:r.parent,sourceHandle:r.parentHandle,target:r.children[0].id,targetHandle:'top',type:'familyRoute',data,selectable:false,zIndex:data.active?1:0});
+ }
+ return {nodes,edges};
+}
+const rank=(r:Person[])=>r.some(p=>p.branch==='father')?0:r.some(p=>p.branch==='mother')?1:2;
