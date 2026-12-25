@@ -28,3 +28,34 @@
 .union.active-union{background:#145a94;border:2px solid #145a94;color:white}
 .legend .ancestry-key{height:5px;background:#145a94}
 .union.former-union{border-style:dashed;font-size:15px}
+
+/* v2.0: blood lines and relationship explorer */
+.person-node.descendant{background:#e0f3e7;border:3px solid #27834e;color:#184d30;box-shadow:0 0 0 2px #c7e8d4}
+.person-node.descendant .avatar{background:#c4e7d1;color:#216a41}
+.person-node.descendant .node-text strong,.person-node.related .node-text strong{font-weight:750}
+.person-node.related{background:#eee5f7;border:3px solid #7445a3;color:#46266a;box-shadow:0 0 0 2px #dfcef0}
+.person-node.related .avatar{background:#e0ccef;color:#61338f}
+.person-node.common-ancestor{outline:2px dashed #7445a3;outline-offset:3px}
+.person-node.chosen{background:#67429a;border:3px solid #67429a;outline:3px solid #b093d7;color:#fff;box-shadow:0 4px 12px #67429a40}
+.person-node.chosen .avatar{background:#eee2fb;color:#67429a}
+.person-node.chosen .node-text small{color:#f1e8fd}
+.legend .descendant-key,.legend .comparison-key{width:22px;height:5px;vertical-align:middle;border-radius:3px;background:#27834e}
+.legend .comparison-key{background:#7445a3}
+.compare-toggle{border-color:#cbb7e4;color:#67429a;white-space:nowrap}
+.compare-toggle.active{background:#67429a;color:white;border-color:#67429a}
+.compare-panel{background:#f8f5fc;border-top:1px solid #e0d5ed;border-bottom:1px solid #e0d5ed;padding:12px 24px;flex-shrink:0}
+.compare-controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;align-items:end;gap:9px}
+.compare-controls label,.reference-box label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:#71667f;font-weight:650;min-width:0}
+.compare-controls select,.reference-box select{min-width:0;width:100%;text-overflow:ellipsis;font-size:12px}
+.compare-controls .swap,.close-compare{font-size:18px;line-height:1.1;padding:8px 11px}
+.compare-result{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:10px}
+.compare-result strong{display:block;color:#67429a;font-size:17px;line-height:1.25}
+.compare-result small{display:block;margin-top:3px}
+.chain-toggle{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px}
+.reference-box{padding:0 0 16px;margin-bottom:17px;border-bottom:1px solid #e3e9df}
+.relative-label{background:#f0e8fa;color:#67429a;font-size:13px;border-radius:7px;padding:8px;margin:10px 0;text-align:center}
+.relative-label small{display:block;margin-top:3px}
+.profile-actions{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.profile-actions button{font-size:12px;color:#67429a}
+@media(max-width:1050px){.compare-panel{padding:9px 12px}.compare-result{align-items:flex-start;flex-wrap:wrap}.tree-toolbar{padding:12px}.filter{gap:8px}.compare-controls{gap:5px}}
+@media(max-width:550px){.compare-controls{grid-template-columns:minmax(0,1fr) auto;align-items:end}.compare-controls label:first-child{grid-column:1}.compare-controls label:nth-child(3){grid-column:1;grid-row:2}.compare-controls .swap{grid-column:2;grid-row:1}.close-compare{grid-column:2;grid-row:2}.filter{justify-content:flex-start}}

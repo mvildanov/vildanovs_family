@@ -116,3 +116,44 @@ test('Exact life dates of Leonid and Lyudmila',()=>{
  assert.equal(p('luda').birth,'30.01.1937');
  assert.equal(p('luda').death,'23.04.2024');
 });
+
+test('Bidirectional lineage highlights only blood descendants',async()=>{
+ const {lineage}=await import('../src/kinship.ts');
+ const d=lineage(archive,'val','down');
+ assert.deepEqual([...d.people].sort(),['dad','max','milena','oleg','oleg-daughter','oleg-son','ruslan'].sort());
+ assert.ok(!d.people.has('oleg-wife')&&!d.people.has('oleg-first-wife'));
+ const m=layout(archive,visible,'val','both');
+ assert.equal(m.nodes.filter(n=>n.data.ancestor).length,2);
+ assert.equal(m.nodes.filter(n=>n.data.descendant).length,7);
+ assert.equal(getRoutes(m).find(e=>e.data.familyId==='f2').data.color,'#145a94');
+ assert.equal(getRoutes(m).find(e=>e.data.familyId==='f13').data.color,'#27834e');
+ assert.equal(layout(archive,visible,'val','down').nodes.filter(n=>n.data.ancestor).length,0);
+ assert.equal(layout(archive,visible,'val','off').edges.filter(e=>e.data?.active).length,0);
+});
+test('Relationship calculator distinguishes full, half, direct, cousin and spouse relationships',async()=>{
+ const {relationship}=await import('../src/kinship.ts');
+ const r=(from,to)=>relationship(archive,from,to);
+ assert.equal(r('max','igor-daughter').label,'Двоюродная сестра');
+ assert.deepEqual(r('max','igor-daughter').common.sort(),['leo','luda']);
+ assert.equal(r('igor-daughter','max').label,'Двоюродный брат');
+ assert.equal(r('max','zaur').label,'Дедушка');
+ assert.equal(r('val','max').label,'Внук');
+ assert.equal(r('max','rav').label,'Двоюродный дедушка');
+ assert.equal(r('ruslan','milena').label,'Неполнородная сестра');
+ assert.equal(r('ruslan','milena').common[0],'oleg');
+ assert.equal(r('milena','oleg-daughter').label,'Сестра');
+ assert.equal(r('max','max-wife').label,'Супруга');
+ assert.equal(r('oleg','oleg-first-wife').label,'Бывшая супруга');
+ assert.equal(r('max','oleg-first-wife').kind,'marriage');
+ assert.ok(r('max','yakp').uncertain);
+ assert.equal(r('max','max').kind,'self');
+ const compare=r('max','igor-daughter');
+ const m=layout(archive,visible,'igor-daughter','both',compare);
+ assert.equal(m.nodes.filter(n=>n.data.related).length,6);
+ assert.equal(m.nodes.filter(n=>n.data.common).length,2);
+ assert.ok(!m.nodes.find(n=>n.id==='dad').data.related);
+ assert.deepEqual([...compare.trace.people].sort(),['max','mom','leo','luda','igor','igor-daughter'].sort());
+ const solo=layout(archive,compare.trace.people,'igor-daughter','both',compare);
+ assert.equal(solo.nodes.filter(n=>n.type==='person').length,6);
+ assert.ok(solo.edges.some(e=>e.type==='familyRoute'&&e.data.color==='#7445a3'));
+});

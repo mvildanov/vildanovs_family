@@ -1,11 +1,12 @@
 import type {Node,Edge} from '@xyflow/react';
 import type {Archive,Person} from './types';
+import {lineage,emptyTrace,type Relation} from './kinship.ts';
 
 export const W=212,H=108,GAP=54;
 type Point={x:number;y:number};
 type Segment={a:Point;b:Point};
 type Route={familyId:string;parent:string;parentHandle:string;source:Point;children:{id:string;point:Point}[];lane:number;uncertain:boolean};
-export type RouteData={normal:string;highlight:string;dots:Point[];activeDots:Point[];active:boolean;uncertain:boolean;familyId:string;childIds:string[];activeChildIds:string[];lane:number;sourceX:number;childXs:number[]};
+export type RouteData={normal:string;highlight:string;dots:Point[];activeDots:Point[];active:boolean;uncertain:boolean;familyId:string;childIds:string[];activeChildIds:string[];lane:number;sourceX:number;childXs:number[];color:string};
 export function ancestors(a:Archive,selected:string){
  const people=new Set<string>(),families=new Map<string,Set<string>>(),visited=new Set<string>();
  function up(id:string){
@@ -24,9 +25,15 @@ export function ancestors(a:Archive,selected:string){
  return {people,families};
 }
 
-export function layout(a:Archive,visible:Set<string>,selected:string,highlight=true){
+export type HighlightMode=boolean|'up'|'down'|'both'|'off';
+export function layout(a:Archive,visible:Set<string>,selected:string,highlight:HighlightMode=true,comparison?:Relation){
  const nodes:Node[]=[],edges:Edge[]=[],pos=new Map<string,Point>();
- const ancestry=highlight?ancestors(a,selected):{people:new Set<string>(),families:new Map<string,Set<string>>()};
+ const ancestry=!comparison&&(highlight===true||highlight==='up'||highlight==='both')?lineage(a,selected,'up'):emptyTrace();
+ const descendants=!comparison&&(highlight==='down'||highlight==='both')?lineage(a,selected,'down'):emptyTrace();
+ const compare=comparison?.trace??emptyTrace();
+ const colorFor=(family:string)=>compare.families.has(family)||compare.partners.has(family)?'#7445a3':ancestry.families.has(family)?'#145a94':descendants.families.has(family)?'#27834e':'';
+ const activeChildren=(family:string)=>compare.families.get(family)??ancestry.families.get(family)??descendants.families.get(family);
+ const activePartners=(family:string)=>compare.partners.get(family)??ancestry.partners.get(family)??descendants.partners.get(family);
  const rows=new Map<number,Person[]>();
  const rowGroups=new Map<number,Person[][]>();
  const people=new Map(a.people.map(p=>[p.id,p]));
@@ -73,7 +80,7 @@ export function layout(a:Archive,visible:Set<string>,selected:string,highlight=t
   rowGroups.set(g,groups);
   const total=groups.reduce((s,r)=>s+r.length*W+(r.length-1)*GAP,0)+(groups.length-1)*46;
   let x=-total/2+(g%2?9:0);
-  for(const group of groups){for(const p of group){const y=rowYs.get(g)!;pos.set(p.id,{x,y});nodes.push({id:p.id,type:'person',position:{x,y},data:{person:p,ancestor:ancestry.people.has(p.id)},selected:selected===p.id,draggable:false});x+=W+GAP;}x+=46-GAP;}
+  for(const group of groups){for(const p of group){const y=rowYs.get(g)!;pos.set(p.id,{x,y});nodes.push({id:p.id,type:'person',position:{x,y},data:{person:p,ancestor:ancestry.people.has(p.id),descendant:descendants.people.has(p.id),related:compare.people.has(p.id),common:comparison?.common.includes(p.id)},selected:selected===p.id,draggable:false});x+=W+GAP;}x+=46-GAP;}
  }
  // The widest generation is the stable anchor. Align older families over their
  // own children, then align younger groups under their parents. Preserve entire
@@ -137,15 +144,15 @@ export function layout(a:Archive,visible:Set<string>,selected:string,highlight=t
  const routes:Route[]=[];
  for(const f of a.families){
   const ps=f.partners.filter(id=>pos.has(id));if(!ps.length)continue;
-  const active=ancestry.families.has(f.id);
-  const line={stroke:active?'#145a94':f.uncertain?'#b57c40':'#87948e',strokeWidth:active?5:1.7,strokeDasharray:f.uncertain?'6 4':undefined,opacity:highlight&&selected&&!active ? .75 : 1};
+  const color=colorFor(f.id),active=!!color,activePs=activePartners(f.id);
+  const line=(id:string)=>({stroke:activePs?.has(id)?color:f.uncertain?'#b57c40':'#87948e',strokeWidth:activePs?.has(id)?5:1.7,strokeDasharray:f.uncertain?'6 4':undefined,opacity:activePs?.has(id)?1:.85});
   let parent=ps[0],handle='bottom',source={x:pos.get(parent)!.x+W/2,y:pos.get(parent)!.y+H};
   if(ps.length===2){
    const ordered=[...ps].sort((x,y)=>pos.get(x)!.x-pos.get(y)!.x);
    const l=pos.get(ordered[0])!,r=pos.get(ordered[1])!,id='union-'+f.id;
    const center={x:(l.x+W+r.x)/2,y:l.y+H/2};
-   nodes.push({id,type:'union',position:{x:center.x-12,y:center.y-12},data:{active,former:f.former,note:f.note},draggable:false,selectable:false});
-   edges.push({id:id+'l',source:ordered[0],sourceHandle:'right',target:id,targetHandle:'left',type:'straight',style:line,selectable:false},{id:id+'r',source:ordered[1],sourceHandle:'left-out',target:id,targetHandle:'right',type:'straight',style:line,selectable:false});
+   nodes.push({id,type:'union',position:{x:center.x-12,y:center.y-12},data:{active,color,former:f.former,note:f.note},draggable:false,selectable:false});
+   edges.push({id:id+'l',source:ordered[0],sourceHandle:'right',target:id,targetHandle:'left',type:'straight',style:line(ordered[0]),selectable:false},{id:id+'r',source:ordered[1],sourceHandle:'left-out',target:id,targetHandle:'right',type:'straight',style:line(ordered[1]),selectable:false});
    parent=id;source={x:center.x,y:center.y+12};
   }
   for(const g of gens){
@@ -186,7 +193,7 @@ export function layout(a:Archive,visible:Set<string>,selected:string,highlight=t
  // Crossings between unrelated families are gaps, never implicit junctions.
  const verticals=routes.flatMap(r=>[{familyId:r.familyId,x:r.source.x,y1:r.source.y,y2:r.lane},...r.children.map(c=>({familyId:r.familyId,x:c.point.x,y1:r.lane,y2:c.point.y}))]);
  for(const r of routes){
-  const activeSet=ancestry.families.get(r.familyId);
+  const activeSet=activeChildren(r.familyId);
   const selectedChildren=r.children.filter(c=>activeSet?.has(c.id));
   function geometry(children:Route['children']){
    if(!children.length)return {path:'',dots:[] as Point[]};
@@ -200,7 +207,7 @@ export function layout(a:Archive,visible:Set<string>,selected:string,highlight=t
    return {path:segments.map(s=>`M ${s.a.x} ${s.a.y} L ${s.b.x} ${s.b.y}`).join(' '),dots};
   }
   const normal=geometry(r.children),active=geometry(selectedChildren);
-  const data:RouteData={normal:normal.path,highlight:active.path,dots:normal.dots,activeDots:active.dots,active:!!selectedChildren.length,uncertain:r.uncertain,familyId:r.familyId,childIds:r.children.map(c=>c.id),activeChildIds:selectedChildren.map(c=>c.id),lane:r.lane,sourceX:r.source.x,childXs:r.children.map(c=>c.point.x)};
+  const data:RouteData={normal:normal.path,highlight:active.path,dots:normal.dots,activeDots:active.dots,active:!!selectedChildren.length,uncertain:r.uncertain,familyId:r.familyId,childIds:r.children.map(c=>c.id),activeChildIds:selectedChildren.map(c=>c.id),lane:r.lane,sourceX:r.source.x,childXs:r.children.map(c=>c.point.x),color:colorFor(r.familyId)};
   edges.push({id:'family-'+r.familyId+'-'+r.children[0].id,source:r.parent,sourceHandle:r.parentHandle,target:r.children[0].id,targetHandle:'top',type:'familyRoute',data,selectable:false,zIndex:data.active?1:0});
  }
  return {nodes,edges};
