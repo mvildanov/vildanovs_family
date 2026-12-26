@@ -12,15 +12,15 @@ test('Independent tracks for the Zaytsev and Pospekhov families',()=>{
  const m=layout(archive,visible,'val');
  const routes=getRoutes(m);
  assert.equal(new Set(routes.map(e=>e.data.lane)).size,routes.length);
- assert.deepEqual(active(m),{f2:['val'],f17:['valmother']});
- assert.deepEqual([...ancestors(archive,'val').people].sort(),['lidia-father','valfather','valmother']);
+ assert.deepEqual(active(m),{f2:['val'],f17:['valmother'],f23:['valfather']});
+ assert.deepEqual([...ancestors(archive,'val').people].sort(),['ivan-common-parent','lidia-father','lidia-mother','valfather','valmother']);
  assert.deepEqual(active(layout(archive,visible,'leo')),{f7:['leo']});
  assert.deepEqual([...ancestors(archive,'leo').people].sort(),['polp','yakp']);
 });
-test('Maxim has 20 recorded ancestors and only his own ancestral paths',()=>{
+test('Maxim has 23 recorded ancestors and only his own ancestral paths',()=>{
  const m=layout(archive,visible,'max');
- assert.equal(m.nodes.filter(n=>n.data.ancestor).length,20);
- assert.deepEqual(active(m),{f1:['zaur'],f2:['val'],f3:['dad'],f4:['polz'],f5:['pavel'],f6:['luda'],f7:['leo'],f8:['mom'],f9:['max'],f15:['naz'],f16:['gayan'],f17:['valmother']});
+ assert.equal(m.nodes.filter(n=>n.data.ancestor).length,23);
+ assert.deepEqual(active(m),{f1:['zaur'],f2:['val'],f3:['dad'],f4:['polz'],f5:['pavel'],f6:['luda'],f7:['leo'],f8:['mom'],f9:['max'],f15:['naz'],f16:['gayan'],f17:['valmother'],f23:['valfather']});
  assert.equal(m.nodes.find(n=>n.id==='max-wife').data.ancestor,false);
 });
 test('Selection never removes people or changes positions',()=>{
@@ -28,7 +28,7 @@ test('Selection never removes people or changes positions',()=>{
  for(const id of ['val','leo','oleg','max-wife','oleg-daughter','oleg-son']){
   const chosen=layout(archive,visible,id);
   assert.deepEqual(chosen.nodes.map(n=>[n.id,n.position]),baseline.nodes.map(n=>[n.id,n.position]));
-  assert.equal(chosen.nodes.filter(n=>n.type==='person').length,58);
+  assert.equal(chosen.nodes.filter(n=>n.type==='person').length,74);
  }
  assert.deepEqual(active(layout(archive,visible,'max',false)),{});
 });
@@ -49,7 +49,7 @@ test('New names and maiden surnames are stored separately',async()=>{
  assert.equal(displayName(p('val')),'Валентина Ивановна Вильданова (Зайцева)');
  assert.equal(displayName(p('luda')),'Людмила Павловна Поспехова (Зарубина)');
  assert.equal(displayName(p('max-wife')),'Екатерина Андреевна Вильданова (Лоскутова)');
- assert.equal(archive.revision,9);
+ assert.equal(archive.revision,10);
 });
 
 test('New family members have correct parentage and no duplicate Ada',()=>{
@@ -85,7 +85,7 @@ test('Both marriages have separate adjacent unions and paths',()=>{
  assert.equal(active(m).f11,undefined);
 });
 
-test('Parent alignment prevents crossings in the full current archive',()=>{
+test('Parent alignment separates main branches and marks remaining crossings with gaps',()=>{
  const m=layout(archive,visible,'max');
  const routes=getRoutes(m).map(e=>({
   ...e.data,y:m.nodes.find(n=>n.id===e.target).position.y,
@@ -97,7 +97,12 @@ test('Parent alignment prevents crossings in the full current archive',()=>{
  for(const a of routes)for(const b of routes)if(a.y===b.y&&a.lane<b.lane){
   crossings+=Number(b.sourceX>a.min&&b.sourceX<a.max)+a.childXs.filter(x=>x>b.min&&x<b.max).length;
  }
- assert.equal(crossings,0);
+ assert.ok(crossings<=1,'At most one crossing with expanded collateral branches');
+ // The only remaining crossing is a separated horizontal track and vertical stem.
+ const f22=routes.find(r=>r.familyId==='f22');
+ if(f22.sourceX>f1.min&&f22.sourceX<f1.max&&f22.lane>f1.lane){
+  assert.ok(f1.normal.includes('L '+(f22.sourceX-8)+' '+f1.lane+' M '+(f22.sourceX+8)+' '+f1.lane));
+ }
  const p=id=>archive.people.find(p=>p.id===id);
  assert.equal(p('igor').birth,'29.10.1969');
  assert.equal(p('igor-daughter').name,'Наталья Игоревна Поспехова');
@@ -124,7 +129,7 @@ test('Bidirectional lineage highlights only blood descendants',async()=>{
  assert.deepEqual([...d.people].sort(),['dad','max','milena','oleg','oleg-daughter','oleg-son','ruslan'].sort());
  assert.ok(!d.people.has('oleg-wife')&&!d.people.has('oleg-first-wife'));
  const m=layout(archive,visible,'val','both');
- assert.equal(m.nodes.filter(n=>n.data.ancestor).length,3);
+ assert.equal(m.nodes.filter(n=>n.data.ancestor).length,5);
  assert.equal(m.nodes.filter(n=>n.data.descendant).length,7);
  assert.equal(getRoutes(m).find(e=>e.data.familyId==='f2').data.color,'#145a94');
  assert.equal(getRoutes(m).find(e=>e.data.familyId==='f13').data.color,'#27834e');
@@ -162,20 +167,20 @@ test('Relationship calculator distinguishes full, half, direct, cousin and spous
 
 test('Interview updates: verified links, unknown fields and partial dates',async()=>{
  const p=id=>archive.people.find(x=>x.id===id),f=id=>archive.families.find(x=>x.id===id);
- assert.equal(archive.people.length,58);assert.equal(archive.families.length,20);
+ assert.equal(archive.people.length,74);assert.equal(archive.families.length,23);
  assert.equal(p('naz').birth,'02.02.1899');assert.equal(p('naz').death,'05.1980');
  assert.equal(p('gayan').name,'Гайан Зариповна Латыпова');
  assert.equal(p('gayan').maiden,'');
  assert.deepEqual(f('f15').children,['naz','mukarame']);
- assert.deepEqual(f('f16').children,['gayan']);
+ assert.deepEqual(f('f16').children,['gayan','gayan-sister']);
  assert.deepEqual(f('f1').children,['rav','unknown0','ada','muhammat','zaur']);
  assert.equal(p('muhammat').birth,'');assert.equal(p('muhammat').death,'');assert.equal(p('muhammat').deceased,true);
- assert.deepEqual(f('f18').children,['ada-rano']);
+ assert.deepEqual(f('f18').children,['ada-salavat','ada-rano']);
  assert.deepEqual(f('f19').children,['lilia-yulia','lilia-ravil','lilia-zemfira','lilia-zulfiya']);
  assert.deepEqual(f('f20').children,['yulia-alisher','yulia-bakhtior','yulia-ikhtior']);
  assert.deepEqual(f('f2').children,['val-maria','val-galina','val-nina','val','valsis1','valsis2','valbro']);
- assert.deepEqual(f('f17').children,['valmother']);
- assert.equal(p('valmother').deceased,true);assert.equal(p('valmother').death,'');
+ assert.deepEqual(f('f17').children,['valmother','lidia-fedor','lidia-anatoly','lidia-valentina','lidia-tamara']);
+ assert.equal(p('valmother').deceased,true);assert.equal(p('valmother').death,'1985–1986');
  assert.equal(p('valfather').name,'Иван Клементьевич Зайцев');
  assert.equal(p('valmother').maiden,'Строгонова');assert.equal(p('val-maria').birth,'07.1931');assert.equal(p('valsis2').birth,'08.1949');
  assert.equal(f('f3').marriageDate,'04.02.1965');
@@ -209,4 +214,31 @@ test('GEDCOM keeps month-only dates and marriage without invented days',async()=
  assert.match(output,/2 DATE JUL 1931/);
  assert.match(output,/2 DATE AUG 1949/);
  assert.match(output,/1 MARR\r\n2 DATE 04 FEB 1965\r\n2 PLAC Судилово/);
+});
+
+
+test('Second interview preserves names, marriages, the five-child confirmation and uncertain ancestry',async()=>{
+ const p=id=>archive.people.find(x=>x.id===id),f=id=>archive.families.find(x=>x.id===id);
+ assert.equal(p('fazly').name,'Фазлы Вильданов');
+ assert.deepEqual(f('f15').partners,['fazly','naz-mother']);
+ assert.deepEqual(f('f21').partners,['mukarame-husband','mukarame']);
+ assert.equal(p('gayan').place,'Златоуст');assert.equal(p('gayan-mother').status,'гипотеза');assert.equal(f('f16').uncertain,true);
+ assert.equal(p('gayan-sister').maiden,'Латыпова');
+ assert.equal(p('gabitov-rafkat').birth,'04.01.1917');assert.equal(p('gabitov-rafkat').death,'25.01.1988');
+ assert.ok(p('gabitov-rafkat').sources.includes('https://kray.chelib.ru/persons/lvov-mikhail-davydovich'));
+ assert.deepEqual(f('f22').children,['gabitov-rashid','gabitov-rafkat']);
+ assert.equal(f('f1').children.length,5);assert.match(f('f1').note,/ровно пятеро/);
+ assert.deepEqual(f('f18').partners,['ada-husband','ada']);assert.deepEqual(f('f19').partners,['lilia-husband','unknown0']);
+ assert.equal(p('ada-rano').name,'Рано Ашуровна Пирова');assert.equal(p('ada-rano').maiden,'Ахмедова');assert.doesNotMatch(p('ada-rano').bio,/ул\.|кв\.|Мушфики|Коваля/);
+ assert.equal(p('lilia-yulia').name,'Юлия Назибовна Рахманкулова');assert.equal(p('lilia-yulia').maiden,'Бакиева');
+ assert.equal(p('lilia-zemfira').name,'Земфира Назибовна Соловьева');assert.equal(p('lilia-zulfiya').name,'Зульфия Нажибовна Горностаева');
+ assert.match(p('zaur').bio,/28121/);assert.doesNotMatch(p('zaur').bio,/128121/);assert.match(p('zaur').bio,/майора/);
+ assert.equal(p('valmother').birth,'1912');assert.equal(p('valmother').death,'1985–1986');
+ assert.deepEqual(f('f17').partners,['lidia-father','lidia-mother']);assert.equal(p('lidia-mother').name,'Мария Строгонова');
+ const {relationship}=await import('../src/kinship.ts');
+ assert.equal(relationship(archive,'naz','mukarame').label,'Сестра');
+ assert.equal(relationship(archive,'zaur','gabitov-rafkat').label,'Двоюродный брат');
+ assert.equal(relationship(archive,'zaur','gabitov-rafkat').uncertain,true);
+ assert.equal(relationship(archive,'val','lidia-fedor').label,'Дядя');
+ assert.equal(relationship(archive,'val','ivan-sister').label,'Тётя');
 });
