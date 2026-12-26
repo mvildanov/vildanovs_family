@@ -14,8 +14,8 @@ export function gedcom(a:Archive){
   if(p.maiden)note('Девичья фамилия: '+p.maiden);
   note(p.bio);note('Статус: '+p.status);if(p.photo)note('Фотография в оригинальном архиве (JSON), не включена в GEDCOM');
   for(const s of p.sources)note('Источник: '+s);
-  for(const f of a.families){if(f.partners.includes(p.id))l.push('1 FAMS '+fids.get(f.id));if(f.children.includes(p.id))l.push('1 FAMC '+fids.get(f.id))}
+  for(const f of a.families){if(f.partners.includes(p.id))l.push('1 FAMS '+fids.get(f.id));if(f.children.includes(p.id)){l.push('1 FAMC '+fids.get(f.id));if(f.uncertain)l.push('2 STAT challenged','2 NOTE Родство предварительное');if(f.parentageUnknown)l.push('2 NOTE Тип родства не установлен: родной или приёмный ребёнок')}}
  }
- for(const f of a.families){l.push('0 '+fids.get(f.id)+' FAM');const ps=f.partners.map(id=>a.people.find(p=>p.id===id)!);const h=ps.find(p=>p.sex==='M')||ps[0];const w=ps.find(p=>p.id!==h.id);l.push('1 '+(h.sex==='F'?'WIFE':'HUSB')+' '+ids.get(h.id));if(w)l.push('1 '+(h.sex==='F'?'HUSB':'WIFE')+' '+ids.get(w.id));for(const id of f.children)l.push('1 CHIL '+ids.get(id));if(f.marriageDate||f.marriagePlace){l.push('1 MARR');if(f.marriageDate)l.push('2 DATE '+date(f.marriageDate));if(f.marriagePlace)l.push('2 PLAC '+clean(f.marriagePlace))}if(f.uncertain)note('Связь предварительная');note(f.note)}
+ for(const f of a.families){l.push('0 '+fids.get(f.id)+' FAM');const ps=f.partners.map(id=>a.people.find(p=>p.id===id)!);const h=ps.find(p=>p.sex==='M')||ps[0];const w=ps.find(p=>p.id!==h.id);l.push('1 '+(h.sex==='F'?'WIFE':'HUSB')+' '+ids.get(h.id));if(w)l.push('1 '+(h.sex==='F'?'HUSB':'WIFE')+' '+ids.get(w.id));for(const id of f.children)l.push('1 CHIL '+ids.get(id));if(f.marriageDate||f.marriagePlace){l.push('1 MARR');if(f.marriageDate)l.push('2 DATE '+date(f.marriageDate));if(f.marriagePlace)l.push('2 PLAC '+clean(f.marriagePlace))}if(f.uncertain)note('Связь предварительная');if(f.parentageUnknown)note('Тип родства с детьми не установлен: родные или приёмные');note(f.note)}
  return l.concat('0 TRLR','').join('\r\n');
 }

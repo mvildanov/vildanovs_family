@@ -28,7 +28,7 @@ test('Selection never removes people or changes positions',()=>{
  for(const id of ['val','leo','oleg','max-wife','oleg-daughter','oleg-son']){
   const chosen=layout(archive,visible,id);
   assert.deepEqual(chosen.nodes.map(n=>[n.id,n.position]),baseline.nodes.map(n=>[n.id,n.position]));
-  assert.equal(chosen.nodes.filter(n=>n.type==='person').length,74);
+  assert.equal(chosen.nodes.filter(n=>n.type==='person').length,80);
  }
  assert.deepEqual(active(layout(archive,visible,'max',false)),{});
 });
@@ -49,7 +49,7 @@ test('New names and maiden surnames are stored separately',async()=>{
  assert.equal(displayName(p('val')),'Валентина Ивановна Вильданова (Зайцева)');
  assert.equal(displayName(p('luda')),'Людмила Павловна Поспехова (Зарубина)');
  assert.equal(displayName(p('max-wife')),'Екатерина Андреевна Вильданова (Лоскутова)');
- assert.equal(archive.revision,10);
+ assert.equal(archive.revision,11);
 });
 
 test('New family members have correct parentage and no duplicate Ada',()=>{
@@ -167,7 +167,7 @@ test('Relationship calculator distinguishes full, half, direct, cousin and spous
 
 test('Interview updates: verified links, unknown fields and partial dates',async()=>{
  const p=id=>archive.people.find(x=>x.id===id),f=id=>archive.families.find(x=>x.id===id);
- assert.equal(archive.people.length,74);assert.equal(archive.families.length,23);
+ assert.equal(archive.people.length,80);assert.equal(archive.families.length,25);
  assert.equal(p('naz').birth,'02.02.1899');assert.equal(p('naz').death,'05.1980');
  assert.equal(p('gayan').name,'Гайан Зариповна Латыпова');
  assert.equal(p('gayan').maiden,'');
@@ -185,7 +185,7 @@ test('Interview updates: verified links, unknown fields and partial dates',async
  assert.equal(p('valmother').maiden,'Строгонова');assert.equal(p('val-maria').birth,'07.1931');assert.equal(p('valsis2').birth,'08.1949');
  assert.equal(f('f3').marriageDate,'04.02.1965');
  assert.equal(p('lilia-ravil').birth,'01.04.1948');assert.ok(p('rav').id!==p('lilia-ravil').id);
- assert.ok(!archive.people.some(p=>/Джигангир|Гатаулла|Загафарон|Габдельахат/.test(p.name)));
+ assert.ok(!archive.people.some(p=>/Джигангир|Гатаулла|Загафарон/.test(p.name)));
  assert.ok(p('naz').sources.some(s=>s.includes('26.12.2026')));
  const {relationship}=await import('../src/kinship.ts');
  assert.equal(relationship(archive,'max','fazly').label,'Прапрадедушка');
@@ -241,4 +241,45 @@ test('Second interview preserves names, marriages, the five-child confirmation a
  assert.equal(relationship(archive,'zaur','gabitov-rafkat').uncertain,true);
  assert.equal(relationship(archive,'val','lidia-fedor').label,'Дядя');
  assert.equal(relationship(archive,'val','ivan-sister').label,'Тётя');
+});
+
+test('Gabdelakhat is a hypothesis tied only to Fazly, not to Nazhip’s mother',async()=>{
+ const {relationship}=await import('../src/kinship.ts');
+ const p=id=>archive.people.find(x=>x.id===id),f=id=>archive.families.find(x=>x.id===id);
+ assert.equal(p('gabdelakhat').status,'гипотеза');
+ assert.equal(p('gabdelakhat').birth,'06.02.1879');assert.equal(p('gabdelakhat').death,'09.02.1954');
+ assert.deepEqual(f('f24').partners,['fazly']);
+ assert.deepEqual(f('f24').children,['gabdelakhat']);
+ assert.equal(f('f24').uncertain,true);
+ assert.deepEqual(f('f15').children,['naz','mukarame']);
+ assert.equal(relationship(archive,'naz','gabdelakhat').uncertain,true);
+ assert.deepEqual(relationship(archive,'naz','gabdelakhat').common,['fazly']);
+ assert.equal(relationship(archive,'zaur','gabdelakhat').label,'Дядя');
+ assert.equal(relationship(archive,'zaur','gabdelakhat').uncertain,true);
+ const m=layout(archive,visible,'gabdelakhat','both');
+ assert.equal(getRoutes(m).find(e=>e.data.familyId==='f24').data.uncertain,true);
+ assert.ok(!ancestors(archive,'gabdelakhat').people.has('naz-mother'));
+ assert.equal(relationship(archive,'naz','mukarame').uncertain,false);
+ assert.equal(relationship(archive,'max','fazly').uncertain,false);
+});
+
+test('Gabdelakhat has four named sons without invented biological parentage or exact birthdays',async()=>{
+ const {relationship}=await import('../src/kinship.ts');const {gedcom}=await import('../src/gedcom.ts');
+ const p=id=>archive.people.find(x=>x.id===id),f=archive.families.find(x=>x.id==='f25');
+ assert.equal(f.uncertain,false);assert.equal(f.parentageUnknown,true);
+ assert.equal(f.children.length,4);
+ assert.deepEqual(f.children.map(id=>p(id).birth),['1923–1924','1925–1926','1928–1929','']);
+ assert.equal(p('gabdelakhat-wife').birth,'1894–1895');
+ assert.equal(relationship(archive,'gabdelakhat','gabdelakhat-wife').label,'Супруга');
+ assert.equal(relationship(archive,'gabdelakhat','gabdelakhat-wife').uncertain,false);
+ for(const id of f.children){
+  const r=relationship(archive,'max',id);
+  assert.equal(r.kind,'family');assert.equal(r.uncertain,true);
+  assert.deepEqual(r.common,[]);
+  assert.ok(r.trace.people.has(id));
+ }
+ const m=layout(archive,visible,'gabdelakhat','both');
+ assert.equal(getRoutes(m).find(e=>e.data.familyId==='f25').data.uncertain,true);
+ assert.match(gedcom(archive),/2 NOTE Тип родства не установлен: родной или приёмный ребёнок/);
+ assert.match(gedcom(archive),/2 STAT challenged\r\n2 NOTE Родство предварительное/);
 });

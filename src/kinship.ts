@@ -2,7 +2,7 @@ import type {Archive,Person,Family} from './types';
 
 export type Step={from:string;to:string;family:string;kind:'up'|'down'|'spouse'};
 export type Trace={people:Set<string>;families:Map<string,Set<string>>;partners:Map<string,Set<string>>};
-export type Relation={label:string;kind:'blood'|'marriage'|'self'|'unknown';common:string[];steps:Step[];trace:Trace;uncertain:boolean;detail:string};
+export type Relation={label:string;kind:'blood'|'marriage'|'family'|'self'|'unknown';common:string[];steps:Step[];trace:Trace;uncertain:boolean;detail:string};
 export const emptyTrace=():Trace=>({people:new Set(),families:new Map(),partners:new Map()});
 function add(map:Map<string,Set<string>>,key:string,value:string){if(!map.has(key))map.set(key,new Set());map.get(key)!.add(value);}
 function stepTrace(t:Trace,s:Step){
@@ -64,6 +64,8 @@ export function relationship(a:Archive,from:string,to:string):Relation{
  const result=(label:string,kind:Relation['kind'],common:string[],steps:Step[],detail:string):Relation=>{
   const trace=emptyTrace();for(const s of steps)stepTrace(trace,s);
   if(from)trace.people.add(from);if(to)trace.people.add(to);
+  const uncertainParentage=steps.some(s=>s.kind!=='spouse'&&a.families.find(f=>f.id===s.family)?.parentageUnknown);
+  if(uncertainParentage)return {label:'Семейная связь (кровное родство не установлено)',kind:'family',common:[],steps,trace,detail:'В цепочке есть дети, для которых не установлено, являются ли они родными или приёмными. Степень кровного родства не рассчитывается.',uncertain:true};
   return {label,kind,common,steps,trace,detail,uncertain:steps.some(s=>a.families.find(f=>f.id===s.family)?.uncertain)};
  };
  if(!a.people.some(p=>p.id===from)||!a.people.some(p=>p.id===to))return result('Выберите двух родственников','unknown',[],[],'');

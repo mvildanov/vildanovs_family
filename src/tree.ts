@@ -158,7 +158,7 @@ export function layout(a:Archive,visible:Set<string>,selected:string,highlight:H
   for(const g of gens){
    const children=f.children.filter(id=>pos.has(id)&&people.get(id)?.gen===g).map(id=>({id,point:{x:pos.get(id)!.x+W/2,y:pos.get(id)!.y}}));
    const lane=lanesByGeneration.get(g)?.get(f.id);
-   if(children.length&&lane!==undefined)routes.push({familyId:f.id,parent,parentHandle:handle,source,children,lane,uncertain:f.uncertain});
+   if(children.length&&lane!==undefined)routes.push({familyId:f.id,parent,parentHandle:handle,source,children,lane,uncertain:f.uncertain||!!f.parentageUnknown});
   }
  }
  // Choose each gap's horizontal track order by pairwise crossing cost.
