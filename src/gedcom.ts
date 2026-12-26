@@ -1,6 +1,7 @@
 import type {Archive} from './types';
 const clean=(s:string)=>s.replace(/\r?\n/g,' ').replace(/@/g,'@@');
-const date=(s:string)=>{const m=s.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);return m?m[1]+' '+['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][Number(m[2])-1]+' '+m[3]:/^\d{4}$/.test(s)?s:/^\d{4}[–-]\d{4}$/.test(s)?'BET '+s.slice(0,4)+' AND '+s.slice(-4):'('+clean(s)+')'};
+const months=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+const date=(s:string)=>{const m=s.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);return m?m[1]+' '+months[Number(m[2])-1]+' '+m[3]:/^(0[1-9]|1[0-2])\.\d{4}$/.test(s)?months[Number(s.slice(0,2))-1]+' '+s.slice(3):/^\d{4}$/.test(s)?s:/^\d{4}[–-]\d{4}$/.test(s)?'BET '+s.slice(0,4)+' AND '+s.slice(-4):'('+clean(s)+')'};
 export function gedcom(a:Archive){
  const l=['0 HEAD','1 SOUR VILDANOV_ARCHIVE','1 GEDC','2 VERS 5.5.1','2 FORM LINEAGE-LINKED','1 CHAR UTF-8'];
  const ids=new Map(a.people.map((p,i)=>[p.id,'@I'+(i+1)+'@']));const fids=new Map(a.families.map((f,i)=>[f.id,'@F'+(i+1)+'@']));
@@ -15,6 +16,6 @@ export function gedcom(a:Archive){
   for(const s of p.sources)note('Источник: '+s);
   for(const f of a.families){if(f.partners.includes(p.id))l.push('1 FAMS '+fids.get(f.id));if(f.children.includes(p.id))l.push('1 FAMC '+fids.get(f.id))}
  }
- for(const f of a.families){l.push('0 '+fids.get(f.id)+' FAM');const ps=f.partners.map(id=>a.people.find(p=>p.id===id)!);const h=ps.find(p=>p.sex==='M')||ps[0];const w=ps.find(p=>p.id!==h.id);l.push('1 '+(h.sex==='F'?'WIFE':'HUSB')+' '+ids.get(h.id));if(w)l.push('1 '+(h.sex==='F'?'HUSB':'WIFE')+' '+ids.get(w.id));for(const id of f.children)l.push('1 CHIL '+ids.get(id));if(f.uncertain)note('Связь предварительная');note(f.note)}
+ for(const f of a.families){l.push('0 '+fids.get(f.id)+' FAM');const ps=f.partners.map(id=>a.people.find(p=>p.id===id)!);const h=ps.find(p=>p.sex==='M')||ps[0];const w=ps.find(p=>p.id!==h.id);l.push('1 '+(h.sex==='F'?'WIFE':'HUSB')+' '+ids.get(h.id));if(w)l.push('1 '+(h.sex==='F'?'HUSB':'WIFE')+' '+ids.get(w.id));for(const id of f.children)l.push('1 CHIL '+ids.get(id));if(f.marriageDate||f.marriagePlace){l.push('1 MARR');if(f.marriageDate)l.push('2 DATE '+date(f.marriageDate));if(f.marriagePlace)l.push('2 PLAC '+clean(f.marriagePlace))}if(f.uncertain)note('Связь предварительная');note(f.note)}
  return l.concat('0 TRLR','').join('\r\n');
 }
