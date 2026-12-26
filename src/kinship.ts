@@ -56,8 +56,8 @@ function bloodLabel(a:Archive,from:string,to:string,x:number,y:number,common:str
  if(x>2&&y===1){const n=x-2;return gender(p,('Двоюродный '+lower(direct(p,n+1,true))),('Двоюродная '+lower(direct(p,n+1,true))),'Боковой предок');}
  if(x===1&&y>2)return gender(p,'Внучатый племянник','Внучатая племянница','Боковой потомок')+(y>3?' (поколений: '+(y-1)+')':'');
  if(x===y){const word=degree(x);return gender(p,word+' брат',word.replace(/ый$/,'ая')+' сестра',word+' родственник');}
- if(x===3&&y===2)return gender(p,'Двоюродный дядя','Двоюродная тётя','Двоюродный родственник (старшее поколение)');
- if(x===2&&y===3)return gender(p,'Двоюродный племянник','Двоюродная племянница','Двоюродный родственник (младшее поколение)');
+ if(x===y+1&&y>=2){const word=degree(y);return gender(p,word+' дядя',word.replace(/ый$/,'ая')+' тётя',word+' родственник (старшее поколение)');}
+ if(y===x+1&&x>=2){const word=degree(x);return gender(p,word+' племянник',word.replace(/ый$/,'ая')+' племянница',word+' родственник (младшее поколение)');}
  return 'Боковое родство: '+degree(Math.min(x,y))+' родство, разница поколений — '+Math.abs(x-y);
 }
 export function relationship(a:Archive,from:string,to:string):Relation{

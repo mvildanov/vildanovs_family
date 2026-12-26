@@ -28,7 +28,7 @@ test('Selection never removes people or changes positions',()=>{
  for(const id of ['val','leo','oleg','max-wife','oleg-daughter','oleg-son']){
   const chosen=layout(archive,visible,id);
   assert.deepEqual(chosen.nodes.map(n=>[n.id,n.position]),baseline.nodes.map(n=>[n.id,n.position]));
-  assert.equal(chosen.nodes.filter(n=>n.type==='person').length,92);
+  assert.equal(chosen.nodes.filter(n=>n.type==='person').length,113);
  }
  assert.deepEqual(active(layout(archive,visible,'max',false)),{});
 });
@@ -49,7 +49,7 @@ test('New names and maiden surnames are stored separately',async()=>{
  assert.equal(displayName(p('val')),'Валентина Ивановна Вильданова (Зайцева)');
  assert.equal(displayName(p('luda')),'Людмила Павловна Поспехова (Зарубина)');
  assert.equal(displayName(p('max-wife')),'Екатерина Андреевна Вильданова (Лоскутова)');
- assert.equal(archive.revision,12);
+ assert.equal(archive.revision,13);
 });
 
 test('New family members have correct parentage and no duplicate Ada',()=>{
@@ -94,15 +94,14 @@ test('Parent alignment separates main branches and marks remaining crossings wit
  const f1=routes.find(r=>r.familyId==='f1'),f2=routes.find(r=>r.familyId==='f2');
  assert.ok(f1.max<f2.min,'Zaur and Valentina families must have disjoint horizontal ranges');
  let crossings=0;
+ // Extended branches add crossings; all must remain explicitly separated,
+ // never interpreted as family junctions. Keep a bounded crossing budget.
+ const gapAt=(route,x)=>assert.ok(route.normal.includes('L '+(x-8)+' '+route.lane+' M '+(x+8)+' '+route.lane),route.familyId+' must have gap at '+x);
  for(const a of routes)for(const b of routes)if(a.y===b.y&&a.lane<b.lane){
-  crossings+=Number(b.sourceX>a.min&&b.sourceX<a.max)+a.childXs.filter(x=>x>b.min&&x<b.max).length;
+  if(b.sourceX>a.min&&b.sourceX<a.max){crossings++;gapAt(a,b.sourceX);}
+  for(const x of a.childXs.filter(x=>x>b.min&&x<b.max)){crossings++;gapAt(b,x);}
  }
- assert.ok(crossings<=1,'At most one crossing with expanded collateral branches');
- // The only remaining crossing is a separated horizontal track and vertical stem.
- const f22=routes.find(r=>r.familyId==='f22');
- if(f22.sourceX>f1.min&&f22.sourceX<f1.max&&f22.lane>f1.lane){
-  assert.ok(f1.normal.includes('L '+(f22.sourceX-8)+' '+f1.lane+' M '+(f22.sourceX+8)+' '+f1.lane));
- }
+ assert.ok(crossings<=5,'At most five separated crossings in the enlarged full tree');
  const p=id=>archive.people.find(p=>p.id===id);
  assert.equal(p('igor').birth,'29.10.1969');
  assert.equal(p('igor-daughter').name,'Наталья Игоревна Поспехова');
@@ -167,7 +166,7 @@ test('Relationship calculator distinguishes full, half, direct, cousin and spous
 
 test('Interview updates: verified links, unknown fields and partial dates',async()=>{
  const p=id=>archive.people.find(x=>x.id===id),f=id=>archive.families.find(x=>x.id===id);
- assert.equal(archive.people.length,92);assert.equal(archive.families.length,30);
+ assert.equal(archive.people.length,113);assert.equal(archive.families.length,44);
  assert.equal(p('naz').birth,'02.02.1899');assert.equal(p('naz').death,'05.1980');
  assert.equal(p('gayan').name,'Гайан Зариповна Латыпова');
  assert.equal(p('gayan').maiden,'');
@@ -243,21 +242,21 @@ test('Second interview preserves names, marriages, the five-child confirmation a
  assert.equal(relationship(archive,'val','ivan-sister').label,'Тётя');
 });
 
-test('Gabdelakhat is a hypothesis tied only to Fazly, not to Nazhip’s mother',async()=>{
+test('Gabdelakhat is confirmed through Fazly, not assigned to Nazhip’s mother',async()=>{
  const {relationship}=await import('../src/kinship.ts');
  const p=id=>archive.people.find(x=>x.id===id),f=id=>archive.families.find(x=>x.id===id);
- assert.equal(p('gabdelakhat').status,'гипотеза');
+ assert.equal(p('gabdelakhat').status,'подтверждено семейной книгой');
  assert.equal(p('gabdelakhat').birth,'06.02.1879');assert.equal(p('gabdelakhat').death,'09.02.1954');
  assert.deepEqual(f('f24').partners,['fazly']);
- assert.deepEqual(f('f24').children,['gabdelakhat']);
- assert.equal(f('f24').uncertain,true);
+ assert.deepEqual(f('f24').children,['gabdelakhat','fazly-marziya']);
+ assert.equal(f('f24').uncertain,false);
  assert.deepEqual(f('f15').children,['naz','mukarame']);
- assert.equal(relationship(archive,'naz','gabdelakhat').uncertain,true);
+ assert.equal(relationship(archive,'naz','gabdelakhat').uncertain,false);
  assert.deepEqual(relationship(archive,'naz','gabdelakhat').common,['fazly']);
  assert.equal(relationship(archive,'zaur','gabdelakhat').label,'Дядя');
- assert.equal(relationship(archive,'zaur','gabdelakhat').uncertain,true);
+ assert.equal(relationship(archive,'zaur','gabdelakhat').uncertain,false);
  const m=layout(archive,visible,'gabdelakhat','both');
- assert.equal(getRoutes(m).find(e=>e.data.familyId==='f24').data.uncertain,true);
+ assert.equal(getRoutes(m).find(e=>e.data.familyId==='f24').data.uncertain,false);
  assert.ok(!ancestors(archive,'gabdelakhat').people.has('naz-mother'));
  assert.equal(relationship(archive,'naz','mukarame').uncertain,false);
  assert.equal(relationship(archive,'max','fazly').uncertain,false);
@@ -305,7 +304,37 @@ test('Third interview: confirmed Gabitov family, preserved uncertainty of older 
  assert.equal(relationship(archive,'max','ancestral-maksut').uncertain,true);
  const m=layout(archive,visible,'max');
  for(const id of ['f27','f28','f29','f30'])assert.equal(getRoutes(m).find(e=>e.data.familyId===id).data.uncertain,true);
- assert.match(p('mukarame-husband').bio,/Кутлуяров.*1892/);
- assert.equal(p('mukarame-husband').birth,'');
+ assert.match(p('mukarame-husband').bio,/10\.10\.1955/);
+ assert.equal(p('mukarame-husband').birth,'16.08.1892');
  assert.ok(archive.people.every(p=>p.gen>=0));
+});
+
+test('The Iksanova family book confirms Fazly and his children, with source page references',async()=>{
+ const {relationship}=await import('../src/kinship.ts');
+ const p=id=>archive.people.find(p=>p.id===id),f=id=>archive.families.find(f=>f.id===id);
+ assert.equal(p('fazly').status,'подтверждено семейной книгой');
+ assert.match(p('fazly').bio,/старшиной деревни/);
+ assert.match(p('fazly').bio,/более десяти/);
+ assert.equal(p('fazly').birth,'');assert.equal(f('f30').uncertain,true);
+ assert.equal(p('mukarame').maiden,'Вильданова');
+ assert.equal(p('mukarame').birth,'1895');
+ assert.equal(p('mukarame').death,'26.06.1989');
+ assert.match(p('mukarame').bio,/18\.05\.1895/);
+ assert.equal(p('mukarame-husband').death,'09.09.1964');
+ assert.equal(f('f21').marriageDate,'1922');
+ assert.deepEqual(f('f21').children,['kutluyar-alfred']);
+ assert.ok(!ancestors(archive,'kutluyar-khalif').people.has('mukarame'));
+ assert.equal(relationship(archive,'zaur','kutluyar-alfred').label,'Двоюродный брат');
+ assert.equal(relationship(archive,'dad','iksanova-gulnara').label,'Троюродная сестра');
+ assert.equal(relationship(archive,'max','iksanova-gulnara').label,'Троюродная тётя');
+ assert.equal(relationship(archive,'max','iksanov-timur').label,'Четвероюродный брат');
+ assert.equal(relationship(archive,'max','iksanov-timur').uncertain,false);
+ assert.equal(relationship(archive,'max','kutluyar-khalif').kind,'marriage');
+ assert.deepEqual(f('f36').partners,['gabdelakhat']);
+ assert.equal(relationship(archive,'max','gabdelakhat-nailya').kind,'blood');
+ assert.ok(p('gabdelakhat').sources.some(s=>s.includes('205–207')));
+ assert.ok(p('mukarame').sources.some(s=>s.includes('Память преодолевает время')));
+ assert.deepEqual(f('f40').children,['akhmerova-flyura','akhmerov-firzant']);
+ assert.ok(!ancestors(archive,'akhmerov-frid').people.has('akhmerova-taskira'));
+ assert.equal(relationship(archive,'zaur','gabitov-rafkat').label,'Двоюродный брат');
 });
