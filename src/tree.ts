@@ -104,14 +104,14 @@ export function layout(a:Archive,visible:Set<string>,selected:string,highlight:H
    const relative=mean(members.map(p=>pos.get(p.id)!.x+W/2))-groupCenter(gr);
    x.push(target-relative);
   }
-  return x.length?{target:mean(x),weight:3}:{target:groupCenter(gr),weight:.25};
+  return x.length?{target:mean(x),orderTarget:Math.min(...x),weight:3}:{target:groupCenter(gr),orderTarget:groupCenter(gr),weight:.25};
  }
  function align(g:number,up:boolean){
   const groups=rowGroups.get(g)!;
   const entries=groups.map(gr=>({gr,...desired(gr,up)}));
   // Downward rows follow the actual order of their parents, not a broad
   // branch category (a married couple may join two branches).
-  if(!up)entries.sort((a,b)=>a.target-b.target);
+  if(!up)entries.sort((a,b)=>a.orderTarget-b.orderTarget);
   let offset=0;
   const blocks:{start:number;end:number;weight:number;value:number}[]=[];
   const starts:number[]=[];
@@ -135,6 +135,22 @@ export function layout(a:Archive,visible:Set<string>,selected:string,highlight:H
  if(gens.length){
   const anchor=gens.reduce((best,g)=>rows.get(g)!.length>rows.get(best)!.length?g:best,gens[0]);
   const ai=gens.indexOf(anchor);
+  // Reserve space below each anchor group for its child groups.
+  const anchorGroups=rowGroups.get(anchor)!;
+  const nextGroups=rowGroups.get(gens[ai+1])??[];
+  const allocated=anchorGroups.map(gr=>{
+   const children=new Set(a.families.filter(f=>f.partners.some(id=>gr.some(p=>p.id===id))).flatMap(f=>f.children));
+   const childGroups=nextGroups.filter(cg=>cg.some(p=>children.has(p.id)));
+   const width=childGroups.reduce((sum,cg)=>sum+groupWidth(cg)+46,0)-46;
+   return Math.max(groupWidth(gr),width);
+  });
+  let anchorX=-(allocated.reduce((sum,w)=>sum+w+46,0)-46)/2;
+  anchorGroups.forEach((gr,i)=>{
+   const x=Math.round(anchorX+(allocated[i]-groupWidth(gr))/2);
+   gr.forEach((p,j)=>pos.get(p.id)!.x=x+j*(W+GAP));
+   anchorX+=allocated[i]+46;
+  });
+
   for(let i=ai-1;i>=0;i--)align(gens[i],true);
   for(let i=ai+1;i<gens.length;i++)align(gens[i],false);
  }

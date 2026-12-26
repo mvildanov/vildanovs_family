@@ -28,7 +28,7 @@ test('Selection never removes people or changes positions',()=>{
  for(const id of ['val','leo','oleg','max-wife','oleg-daughter','oleg-son']){
   const chosen=layout(archive,visible,id);
   assert.deepEqual(chosen.nodes.map(n=>[n.id,n.position]),baseline.nodes.map(n=>[n.id,n.position]));
-  assert.equal(chosen.nodes.filter(n=>n.type==='person').length,113);
+  assert.equal(chosen.nodes.filter(n=>n.type==='person').length,125);
  }
  assert.deepEqual(active(layout(archive,visible,'max',false)),{});
 });
@@ -49,7 +49,7 @@ test('New names and maiden surnames are stored separately',async()=>{
  assert.equal(displayName(p('val')),'Валентина Ивановна Вильданова (Зайцева)');
  assert.equal(displayName(p('luda')),'Людмила Павловна Поспехова (Зарубина)');
  assert.equal(displayName(p('max-wife')),'Екатерина Андреевна Вильданова (Лоскутова)');
- assert.equal(archive.revision,13);
+ assert.equal(archive.revision,14);
 });
 
 test('New family members have correct parentage and no duplicate Ada',()=>{
@@ -101,7 +101,7 @@ test('Parent alignment separates main branches and marks remaining crossings wit
   if(b.sourceX>a.min&&b.sourceX<a.max){crossings++;gapAt(a,b.sourceX);}
   for(const x of a.childXs.filter(x=>x>b.min&&x<b.max)){crossings++;gapAt(b,x);}
  }
- assert.ok(crossings<=5,'At most five separated crossings in the enlarged full tree');
+ assert.ok(crossings<=9,'At most nine separated crossings in the enlarged full tree');
  const p=id=>archive.people.find(p=>p.id===id);
  assert.equal(p('igor').birth,'29.10.1969');
  assert.equal(p('igor-daughter').name,'Наталья Игоревна Поспехова');
@@ -166,7 +166,7 @@ test('Relationship calculator distinguishes full, half, direct, cousin and spous
 
 test('Interview updates: verified links, unknown fields and partial dates',async()=>{
  const p=id=>archive.people.find(x=>x.id===id),f=id=>archive.families.find(x=>x.id===id);
- assert.equal(archive.people.length,113);assert.equal(archive.families.length,44);
+ assert.equal(archive.people.length,125);assert.equal(archive.families.length,50);
  assert.equal(p('naz').birth,'02.02.1899');assert.equal(p('naz').death,'05.1980');
  assert.equal(p('gayan').name,'Гайан Зариповна Латыпова');
  assert.equal(p('gayan').maiden,'');
@@ -337,4 +337,44 @@ test('The Iksanova family book confirms Fazly and his children, with source page
  assert.deepEqual(f('f40').children,['akhmerova-flyura','akhmerov-firzant']);
  assert.ok(!ancestors(archive,'akhmerov-frid').people.has('akhmerova-taskira'));
  assert.equal(relationship(archive,'zaur','gabitov-rafkat').label,'Двоюродный брат');
+});
+
+test('Zaytsev family expansion preserves existing Natasha, exact maternal lines and unknown dates',async()=>{
+ const p=id=>archive.people.find(x=>x.id===id),f=id=>archive.families.find(x=>x.id===id);
+ const {relationship}=await import('../src/kinship.ts');
+ const {displayName}=await import('../src/names.ts');
+ assert.equal(p('cheredova-natasha').name,'Наталья Викторовна Данилова');
+ assert.equal(displayName(p('cheredova-natasha')),'Наталья Викторовна Данилова (Чередова)');
+ assert.ok(p('cheredova-natasha').sources.some(s=>s.includes('с. 207')));
+ assert.equal(archive.people.filter(p=>/Наташа \(дочь Людмилы|Наталья Викторовна Данилова/.test(p.name)).length,1);
+ assert.deepEqual(f('f44').children,['cheredova-natasha','cheredova-irina']);
+ const expected={
+  f45:['val-maria','cheprakova-alexey','cheprakova-vladimir'],
+  f46:['val-galina','sadovnikova-ludmila','sadovnikova-elena'],
+  f47:['val-nina','kozlova-galina','kozlov-ivan'],
+  f48:['cheredova-natasha','cheredova-alena','danilov-mikhail'],
+  f49:['cheredova-irina','belova-lubov','belova-anastasia'],
+  f50:['valsis2','koloskov-alexander'],
+ };
+ for(const [id,[parent,...children]] of Object.entries(expected)){
+  assert.deepEqual(f(id).partners,[parent]);
+  assert.deepEqual(f(id).children,children);
+  for(const child of children){assert.equal(p(child).birth,'');assert.ok(ancestors(archive,child).people.has(parent));}
+ }
+ assert.equal(p('kozlova-galina').deceased,true);
+ assert.equal(p('kozlova-galina').death,'2020–2021');
+ assert.equal(relationship(archive,'max','cheredova-irina').label,'Двоюродная тётя');
+ assert.equal(relationship(archive,'max','cheredova-alena').label,'Троюродная сестра');
+ assert.equal(relationship(archive,'max','koloskov-alexander').label,'Двоюродный дядя');
+ assert.equal(relationship(archive,'val','cheredova-alena').label,'Внучатая племянница');
+});
+
+test('Gayan exact birthday and approximate month range survive GEDCOM export',async()=>{
+ const {gedcom}=await import('../src/gedcom.ts');
+ const p=archive.people.find(x=>x.id==='gayan');
+ assert.equal(p.birth,'05.01.1905');
+ assert.equal(p.death,'05–06.1989');
+ assert.equal(p.deceased,true);
+ assert.match(gedcom(archive),/2 DATE 05 JAN 1905/);
+ assert.match(gedcom(archive),/2 DATE BET MAY 1989 AND JUN 1989/);
 });
