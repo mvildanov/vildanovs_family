@@ -17,10 +17,10 @@ test('Independent tracks for the Zaytsev and Pospekhov families',()=>{
  assert.deepEqual(active(layout(archive,visible,'leo')),{f7:['leo']});
  assert.deepEqual([...ancestors(archive,'leo').people].sort(),['polp','yakp']);
 });
-test('Maxim has 23 recorded ancestors and only his own ancestral paths',()=>{
+test('Maxim has 26 recorded and proposed ancestors and only his own ancestral paths',()=>{
  const m=layout(archive,visible,'max');
- assert.equal(m.nodes.filter(n=>n.data.ancestor).length,23);
- assert.deepEqual(active(m),{f1:['zaur'],f2:['val'],f3:['dad'],f4:['polz'],f5:['pavel'],f6:['luda'],f7:['leo'],f8:['mom'],f9:['max'],f15:['naz'],f16:['gayan'],f17:['valmother'],f23:['valfather']});
+ assert.equal(m.nodes.filter(n=>n.data.ancestor).length,26);
+ assert.deepEqual(active(m),{f1:['zaur'],f2:['val'],f3:['dad'],f4:['polz'],f5:['pavel'],f6:['luda'],f7:['leo'],f8:['mom'],f9:['max'],f15:['naz'],f16:['gayan'],f17:['valmother'],f23:['valfather'],f27:['ancestral-sagadi'],f28:['ancestral-uildan'],f30:['fazly']});
  assert.equal(m.nodes.find(n=>n.id==='max-wife').data.ancestor,false);
 });
 test('Selection never removes people or changes positions',()=>{
@@ -28,7 +28,7 @@ test('Selection never removes people or changes positions',()=>{
  for(const id of ['val','leo','oleg','max-wife','oleg-daughter','oleg-son']){
   const chosen=layout(archive,visible,id);
   assert.deepEqual(chosen.nodes.map(n=>[n.id,n.position]),baseline.nodes.map(n=>[n.id,n.position]));
-  assert.equal(chosen.nodes.filter(n=>n.type==='person').length,80);
+  assert.equal(chosen.nodes.filter(n=>n.type==='person').length,92);
  }
  assert.deepEqual(active(layout(archive,visible,'max',false)),{});
 });
@@ -49,7 +49,7 @@ test('New names and maiden surnames are stored separately',async()=>{
  assert.equal(displayName(p('val')),'Валентина Ивановна Вильданова (Зайцева)');
  assert.equal(displayName(p('luda')),'Людмила Павловна Поспехова (Зарубина)');
  assert.equal(displayName(p('max-wife')),'Екатерина Андреевна Вильданова (Лоскутова)');
- assert.equal(archive.revision,11);
+ assert.equal(archive.revision,12);
 });
 
 test('New family members have correct parentage and no duplicate Ada',()=>{
@@ -167,7 +167,7 @@ test('Relationship calculator distinguishes full, half, direct, cousin and spous
 
 test('Interview updates: verified links, unknown fields and partial dates',async()=>{
  const p=id=>archive.people.find(x=>x.id===id),f=id=>archive.families.find(x=>x.id===id);
- assert.equal(archive.people.length,80);assert.equal(archive.families.length,25);
+ assert.equal(archive.people.length,92);assert.equal(archive.families.length,30);
  assert.equal(p('naz').birth,'02.02.1899');assert.equal(p('naz').death,'05.1980');
  assert.equal(p('gayan').name,'Гайан Зариповна Латыпова');
  assert.equal(p('gayan').maiden,'');
@@ -222,7 +222,7 @@ test('Second interview preserves names, marriages, the five-child confirmation a
  assert.equal(p('fazly').name,'Фазлы Вильданов');
  assert.deepEqual(f('f15').partners,['fazly','naz-mother']);
  assert.deepEqual(f('f21').partners,['mukarame-husband','mukarame']);
- assert.equal(p('gayan').place,'Златоуст');assert.equal(p('gayan-mother').status,'гипотеза');assert.equal(f('f16').uncertain,true);
+ assert.equal(p('gayan').place,'Златоуст');assert.equal(p('gayan-mother').status,'требует уточнения');assert.equal(f('f16').uncertain,false);
  assert.equal(p('gayan-sister').maiden,'Латыпова');
  assert.equal(p('gabitov-rafkat').birth,'04.01.1917');assert.equal(p('gabitov-rafkat').death,'25.01.1988');
  assert.ok(p('gabitov-rafkat').sources.includes('https://kray.chelib.ru/persons/lvov-mikhail-davydovich'));
@@ -238,7 +238,7 @@ test('Second interview preserves names, marriages, the five-child confirmation a
  const {relationship}=await import('../src/kinship.ts');
  assert.equal(relationship(archive,'naz','mukarame').label,'Сестра');
  assert.equal(relationship(archive,'zaur','gabitov-rafkat').label,'Двоюродный брат');
- assert.equal(relationship(archive,'zaur','gabitov-rafkat').uncertain,true);
+ assert.equal(relationship(archive,'zaur','gabitov-rafkat').uncertain,false);
  assert.equal(relationship(archive,'val','lidia-fedor').label,'Дядя');
  assert.equal(relationship(archive,'val','ivan-sister').label,'Тётя');
 });
@@ -282,4 +282,30 @@ test('Gabdelakhat has four named sons without invented biological parentage or e
  assert.equal(getRoutes(m).find(e=>e.data.familyId==='f25').data.uncertain,true);
  assert.match(gedcom(archive),/2 NOTE Тип родства не установлен: родной или приёмный ребёнок/);
  assert.match(gedcom(archive),/2 STAT challenged\r\n2 NOTE Родство предварительное/);
+});
+
+test('Third interview: confirmed Gabitov family, preserved uncertainty of older lineage',async()=>{
+ const p=id=>archive.people.find(x=>x.id===id),f=id=>archive.families.find(x=>x.id===id);
+ const {relationship}=await import('../src/kinship.ts');
+ assert.equal(p('gayan').name,'Гайан Зариповна Латыпова');
+ assert.match(p('zaur').bio,/дарственными надписями Зауру и его матери Гайан/);
+ assert.match(p('gabitov-rafkat').bio,/четверых детей/);
+ assert.deepEqual(f('f26').partners,['gabitov-rashid','gabitov-zagafran']);
+ assert.deepEqual(f('f26').children,['gabitov-niyaz','gabitov-zemfira']);
+ assert.equal(relationship(archive,'zaur','gabitov-rafkat').label,'Двоюродный брат');
+ assert.equal(relationship(archive,'zaur','gabitov-rafkat').uncertain,false);
+ assert.equal(p('gayan-mother').sex,'U');
+ assert.match(p('gayan-mother').bio,/возможно, это мать Гайан и Минжиган/);
+ assert.equal(p('fazly').birth,'');
+ assert.equal(p('ancestral-uildan').birth,'1806');
+ assert.equal(p('ancestral-uildan').gen+1,p('fazly').gen);
+ assert.deepEqual(f('f30').children,['fazly']);
+ assert.equal(f('f30').uncertain,true);
+ assert.equal(relationship(archive,'max','ancestral-uildan').uncertain,true);
+ assert.equal(relationship(archive,'max','ancestral-maksut').uncertain,true);
+ const m=layout(archive,visible,'max');
+ for(const id of ['f27','f28','f29','f30'])assert.equal(getRoutes(m).find(e=>e.data.familyId===id).data.uncertain,true);
+ assert.match(p('mukarame-husband').bio,/Кутлуяров.*1892/);
+ assert.equal(p('mukarame-husband').birth,'');
+ assert.ok(archive.people.every(p=>p.gen>=0));
 });
