@@ -49,7 +49,7 @@ test('New names and maiden surnames are stored separately',async()=>{
  assert.equal(displayName(p('val')),'Валентина Ивановна Вильданова (Зайцева)');
  assert.equal(displayName(p('luda')),'Людмила Павловна Поспехова (Зарубина)');
  assert.equal(displayName(p('max-wife')),'Екатерина Андреевна Вильданова (Лоскутова)');
- assert.equal(archive.revision,14);
+ assert.equal(archive.revision,15);
 });
 
 test('New family members have correct parentage and no duplicate Ada',()=>{
@@ -168,7 +168,7 @@ test('Interview updates: verified links, unknown fields and partial dates',async
  const p=id=>archive.people.find(x=>x.id===id),f=id=>archive.families.find(x=>x.id===id);
  assert.equal(archive.people.length,125);assert.equal(archive.families.length,50);
  assert.equal(p('naz').birth,'02.02.1899');assert.equal(p('naz').death,'05.1980');
- assert.equal(p('gayan').name,'Гайан Зариповна Латыпова');
+ assert.equal(p('gayan').name,'Гаян Зариповна Латыпова');
  assert.equal(p('gayan').maiden,'');
  assert.deepEqual(f('f15').children,['naz','mukarame']);
  assert.deepEqual(f('f16').children,['gayan','gayan-sister']);
@@ -181,7 +181,7 @@ test('Interview updates: verified links, unknown fields and partial dates',async
  assert.deepEqual(f('f17').children,['valmother','lidia-fedor','lidia-anatoly','lidia-valentina','lidia-tamara']);
  assert.equal(p('valmother').deceased,true);assert.equal(p('valmother').death,'1985–1986');
  assert.equal(p('valfather').name,'Иван Клементьевич Зайцев');
- assert.equal(p('valmother').maiden,'Строгонова');assert.equal(p('val-maria').birth,'07.1931');assert.equal(p('valsis2').birth,'08.1949');
+ assert.equal(p('valmother').maiden,'Строгонова');assert.equal(p('val-maria').birth,'23.07.1931');assert.equal(p('valsis2').birth,'24.08.1949');
  assert.equal(f('f3').marriageDate,'04.02.1965');
  assert.equal(p('lilia-ravil').birth,'01.04.1948');assert.ok(p('rav').id!==p('lilia-ravil').id);
  assert.ok(!archive.people.some(p=>/Джигангир|Гатаулла|Загафарон/.test(p.name)));
@@ -210,8 +210,8 @@ test('GEDCOM keeps month-only dates and marriage without invented days',async()=
  const {gedcom}=await import('../src/gedcom.ts');
  const output=gedcom(archive);
  assert.match(output,/2 DATE MAY 1980/);
- assert.match(output,/2 DATE JUL 1931/);
- assert.match(output,/2 DATE AUG 1949/);
+ assert.match(output,/2 DATE 23 JUL 1931/);
+ assert.match(output,/2 DATE 24 AUG 1949/);
  assert.match(output,/1 MARR\r\n2 DATE 04 FEB 1965\r\n2 PLAC Судилово/);
 });
 
@@ -286,15 +286,15 @@ test('Gabdelakhat has four named sons without invented biological parentage or e
 test('Third interview: confirmed Gabitov family, preserved uncertainty of older lineage',async()=>{
  const p=id=>archive.people.find(x=>x.id===id),f=id=>archive.families.find(x=>x.id===id);
  const {relationship}=await import('../src/kinship.ts');
- assert.equal(p('gayan').name,'Гайан Зариповна Латыпова');
- assert.match(p('zaur').bio,/дарственными надписями Зауру и его матери Гайан/);
+ assert.equal(p('gayan').name,'Гаян Зариповна Латыпова');
+ assert.match(p('zaur').bio,/дарственными надписями Зауру и его матери Гаян/);
  assert.match(p('gabitov-rafkat').bio,/четверых детей/);
  assert.deepEqual(f('f26').partners,['gabitov-rashid','gabitov-zagafran']);
  assert.deepEqual(f('f26').children,['gabitov-niyaz','gabitov-zemfira']);
  assert.equal(relationship(archive,'zaur','gabitov-rafkat').label,'Двоюродный брат');
  assert.equal(relationship(archive,'zaur','gabitov-rafkat').uncertain,false);
  assert.equal(p('gayan-mother').sex,'U');
- assert.match(p('gayan-mother').bio,/возможно, это мать Гайан и Минжиган/);
+ assert.match(p('gayan-mother').bio,/возможно, это мать Гаян и Минжиган/);
  assert.equal(p('fazly').birth,'');
  assert.equal(p('ancestral-uildan').birth,'1806');
  assert.equal(p('ancestral-uildan').gen+1,p('fazly').gen);
@@ -377,4 +377,18 @@ test('Gayan exact birthday and approximate month range survive GEDCOM export',as
  assert.equal(p.deceased,true);
  assert.match(gedcom(archive),/2 DATE 05 JAN 1905/);
  assert.match(gedcom(archive),/2 DATE BET MAY 1989 AND JUN 1989/);
+});
+
+
+test('Corrected family dates and Gayan spelling survive the archive and GEDCOM export',async()=>{
+ const p=id=>archive.people.find(x=>x.id===id);
+ const {gedcom}=await import('../src/gedcom.ts');
+ assert.equal(p('gayan').name,'Гаян Зариповна Латыпова');
+ assert.equal(p('val-maria').birth,'23.07.1931');
+ assert.equal(p('valsis2').birth,'24.08.1949');
+ const g=gedcom(archive);
+ assert.match(g,/2 DATE 23 JUL 1931/);
+ assert.match(g,/2 DATE 24 AUG 1949/);
+ assert.match(g,/Гаян/);
+ assert.ok(!JSON.stringify(archive).includes('Гай'+'ан'));
 });
