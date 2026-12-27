@@ -49,7 +49,7 @@ test('New names and maiden surnames are stored separately',async()=>{
  assert.equal(displayName(p('val')),'Валентина Ивановна Вильданова (Зайцева)');
  assert.equal(displayName(p('luda')),'Людмила Павловна Поспехова (Зарубина)');
  assert.equal(displayName(p('max-wife')),'Екатерина Андреевна Вильданова (Лоскутова)');
- assert.equal(archive.revision,15);
+ assert.equal(archive.revision,16);
 });
 
 test('New family members have correct parentage and no duplicate Ada',()=>{
@@ -391,4 +391,12 @@ test('Corrected family dates and Gayan spelling survive the archive and GEDCOM e
  assert.match(g,/2 DATE 24 AUG 1949/);
  assert.match(g,/Гаян/);
  assert.ok(!JSON.stringify(archive).includes('Гай'+'ан'));
+});
+
+test('Ivan Zaytsev origin remains an explicitly unconfirmed hypothesis',()=>{
+ const p=archive.people.find(x=>x.id==='valfather');
+ assert.equal(p.place,'');
+ assert.match(p.bio,/Демидово/);
+ assert.match(p.bio,/документально не подтверждены/);
+ assert.ok(p.sources.some(s=>s.includes('27.12.2026')&&s.includes('гипотеза')));
 });
