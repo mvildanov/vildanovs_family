@@ -49,7 +49,7 @@ test('New names and maiden surnames are stored separately',async()=>{
  assert.equal(displayName(p('val')),'Валентина Ивановна Вильданова (Зайцева)');
  assert.equal(displayName(p('luda')),'Людмила Павловна Поспехова (Зарубина)');
  assert.equal(displayName(p('max-wife')),'Екатерина Андреевна Вильданова (Лоскутова)');
- assert.equal(archive.revision,16);
+ assert.equal(archive.revision,17);
 });
 
 test('New family members have correct parentage and no duplicate Ada',()=>{
@@ -399,4 +399,15 @@ test('Ivan Zaytsev origin remains an explicitly unconfirmed hypothesis',()=>{
  assert.match(p.bio,/Демидово/);
  assert.match(p.bio,/документально не подтверждены/);
  assert.ok(p.sources.some(s=>s.includes('27.12.2026')&&s.includes('гипотеза')));
+});
+
+test('Alexandra is recorded as younger than Ivan without inventing dates or birthplaces',()=>{
+ const p=id=>archive.people.find(x=>x.id===id);
+ assert.match(p('ivan-sister').bio,/Младшая сестра/);
+ assert.match(p('ivan-sister').bio,/Помогалово/);
+ assert.equal(p('ivan-sister').birth,'');
+ assert.equal(p('ivan-sister').place,'');
+ assert.equal(p('valfather').place,'');
+ assert.match(p('valfather').bio,/Владимирской церкви/);
+ assert.ok(p('ivan-sister').sources.some(s=>s.includes('27.12.2026')));
 });
